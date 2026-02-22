@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat App AI 評価システム</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ===== アップロード画面 ===== -->
+  <div id="screen-upload" class="screen active">
+    <div class="container">
+      <header class="app-header">
+        <div class="header-icon">🤖</div>
+        <h1>Chat App AI 評価システム</h1>
+        <p class="subtitle">PDFをアップロードするだけで、AIが自動評価します</p>
+      </header>
+
+      <div class="card upload-card">
+        <div class="form-group">
+          <label for="app-name">アプリ名</label>
+          <input type="text" id="app-name" placeholder="例: ChatFlow Pro" />
+        </div>
+        <div class="form-group">
+          <label for="team-name">チーム名</label>
+          <input type="text" id="team-name" placeholder="例: Team Alpha" />
+        </div>
+
+        <div class="form-group">
+          <label>PDFファイル <span class="hint">最大5ファイル・各20MBまで</span></label>
+          <div
+            id="drop-zone"
+            class="drop-zone"
+            ondragover="event.preventDefault(); this.classList.add('drag-over')"
+            ondragleave="this.classList.remove('drag-over')"
+            ondrop="handleDrop(event)"
+          >
+            <div class="drop-zone-icon">📄</div>
+            <p class="drop-zone-text">ここにPDFをドラッグ&ドロップ</p>
+            <p class="drop-zone-or">または</p>
+            <label class="btn btn-secondary file-btn">
+              ファイルを選択
+              <input type="file" id="file-input" accept=".pdf" multiple hidden />
+            </label>
+          </div>
+          <div id="file-list" class="file-list"></div>
+        </div>
+
+        <button id="evaluate-btn" class="btn btn-primary" onclick="startEvaluation()">
+          <span class="btn-icon">✨</span> AI評価を開始
+        </button>
+
+        <p id="upload-error" class="error-msg" hidden></p>
+      </div>
+
+      <div class="criteria-info">
+        <h3>評価基準</h3>
+        <div class="criteria-grid">
+          <div class="criterion">
+            <span class="criterion-icon">🎯</span>
+            <strong>利便性</strong>
+            <p>UIの使いやすさ・UX品質</p>
+          </div>
+          <div class="criterion">
+            <span class="criterion-icon">✅</span>
+            <strong>完成度</strong>
+            <p>機能の充実度・実装品質</p>
+          </div>
+          <div class="criterion">
+            <span class="criterion-icon">💡</span>
+            <strong>アイデア</strong>
+            <p>独自性・革新性・差別化</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ローディング画面 ===== -->
+  <div id="screen-loading" class="screen">
+    <div class="container loading-container">
+      <div class="loading-icon">🤖</div>
+      <h2>AIが評価中です...</h2>
+      <p class="loading-subtitle">しばらくお待ちください</p>
+
+      <div class="steps">
+        <div class="step" id="step-1">
+          <div class="step-dot"></div>
+          <span class="step-label">ファイル解析中</span>
+        </div>
+        <div class="step" id="step-2">
+          <div class="step-dot"></div>
+          <span class="step-label">評価基準照合中</span>
+        </div>
+        <div class="step" id="step-3">
+          <div class="step-dot"></div>
+          <span class="step-label">AI判定生成中</span>
+        </div>
+        <div class="step" id="step-4">
+          <div class="step-dot"></div>
+          <span class="step-label">レポート作成中</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 結果画面 ===== -->
+  <div id="screen-result" class="screen">
+    <div class="container">
+      <header class="result-header">
+        <h2>評価レポート</h2>
+        <div class="result-meta">
+          <span id="result-app-name"></span>
+          <span id="result-team-name"></span>
+        </div>
+      </header>
+
+      <!-- 総合スコア -->
+      <div class="card total-score-card">
+        <div class="total-score-content">
+          <div class="total-score-label">総合スコア</div>
+          <div class="total-score-value">
+            <span id="total-score-num">0</span>
+            <span class="total-score-max">/ 15</span>
+          </div>
+          <div id="grade-badge" class="grade-badge"></div>
+        </div>
+        <div class="score-bars">
+          <div class="score-bar-item">
+            <span class="score-bar-label">利便性</span>
+            <div class="score-bar-track">
+              <div class="score-bar-fill" id="bar-convenience"></div>
+            </div>
+            <span class="score-bar-num" id="num-convenience">0</span>
+          </div>
+          <div class="score-bar-item">
+            <span class="score-bar-label">完成度</span>
+            <div class="score-bar-track">
+              <div class="score-bar-fill" id="bar-completeness"></div>
+            </div>
+            <span class="score-bar-num" id="num-completeness">0</span>
+          </div>
+          <div class="score-bar-item">
+            <span class="score-bar-label">アイデア</span>
+            <div class="score-bar-track">
+              <div class="score-bar-fill" id="bar-idea"></div>
+            </div>
+            <span class="score-bar-num" id="num-idea">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 評価カード -->
+      <div class="eval-cards">
+        <div class="card eval-card" id="card-convenience">
+          <div class="eval-card-header">
+            <span class="eval-card-icon">🎯</span>
+            <h3>利便性</h3>
+            <div class="eval-stars" id="stars-convenience"></div>
+            <span class="eval-score" id="score-convenience"></span>
+          </div>
+          <p class="eval-reasoning" id="reasoning-convenience"></p>
+          <div class="eval-points">
+            <div class="good-points">
+              <h4>✅ 良い点</h4>
+              <ul id="good-convenience"></ul>
+            </div>
+            <div class="improvement-points">
+              <h4>💬 改善点</h4>
+              <ul id="improve-convenience"></ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="card eval-card" id="card-completeness">
+          <div class="eval-card-header">
+            <span class="eval-card-icon">✅</span>
+            <h3>完成度</h3>
+            <div class="eval-stars" id="stars-completeness"></div>
+            <span class="eval-score" id="score-completeness"></span>
+          </div>
+          <p class="eval-reasoning" id="reasoning-completeness"></p>
+          <div class="eval-points">
+            <div class="good-points">
+              <h4>✅ 良い点</h4>
+              <ul id="good-completeness"></ul>
+            </div>
+            <div class="improvement-points">
+              <h4>💬 改善点</h4>
+              <ul id="improve-completeness"></ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="card eval-card" id="card-idea">
+          <div class="eval-card-header">
+            <span class="eval-card-icon">💡</span>
+            <h3>アイデア・独自性</h3>
+            <div class="eval-stars" id="stars-idea"></div>
+            <span class="eval-score" id="score-idea"></span>
+          </div>
+          <p class="eval-reasoning" id="reasoning-idea"></p>
+          <div class="eval-points">
+            <div class="good-points">
+              <h4>✅ 良い点</h4>
+              <ul id="good-idea"></ul>
+            </div>
+            <div class="improvement-points">
+              <h4>💬 改善点</h4>
+              <ul id="improve-idea"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 総合コメント -->
+      <div class="card overall-comment-card">
+        <h3>💬 総合コメント</h3>
+        <p id="overall-comment"></p>
+      </div>
+
+      <!-- アクションボタン -->
+      <div class="result-actions">
+        <button class="btn btn-secondary" onclick="copyResult()">📋 結果をコピー</button>
+        <button class="btn btn-secondary" onclick="window.print()">🖨️ 印刷</button>
+        <button class="btn btn-primary" onclick="resetToUpload()">🔄 新しく評価する</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="script.js"></script>
+</body>
+</html>

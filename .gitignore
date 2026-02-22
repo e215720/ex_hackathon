@@ -1,0 +1,8 @@
+# 環境変数（APIキーなどの機密情報）
+.env
+
+# 依存パッケージ
+node_modules/
+
+# ロックファイル（任意）
+# package-lock.json
